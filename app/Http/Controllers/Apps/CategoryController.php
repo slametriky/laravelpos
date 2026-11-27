@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
 class CategoryController extends Controller
@@ -20,7 +19,7 @@ class CategoryController extends Controller
     {
         // get categories
         $categories = Category::when(request()->search, function ($categories) {
-            $categories = $categories->where('name', 'like', '%'.request()->search.'%');
+            $categories = $categories->where('name', 'ilike', '%'.request()->search.'%');
         })->latest()->paginate($this->perPage())->withQueryString();
 
         // return inertia
@@ -50,20 +49,14 @@ class CategoryController extends Controller
          * validate
          */
         $request->validate([
-            'image' => 'required|image|mimes:jpeg,jpg,png|max:2048',
             'name' => 'required',
-            'description' => 'required',
+            'description' => 'nullable|string',
         ]);
-
-        // upload image
-        $image = $request->file('image');
-        $image->storeAs('public/category', $image->hashName());
 
         // create category
         Category::create([
-            'image' => $image->hashName(),
             'name' => $request->name,
-            'description' => $request->description,
+            'description' => $request->filled('description') ? $request->description : null,
         ]);
 
         // redirect
@@ -96,31 +89,13 @@ class CategoryController extends Controller
          */
         $request->validate([
             'name' => 'required',
-            'description' => 'required',
+            'description' => 'nullable|string',
         ]);
 
-        // check image update
-        if ($request->file('image')) {
-
-            // remove old image
-            Storage::disk('local')->delete('public/category/'.basename($category->image));
-
-            // upload new image
-            $image = $request->file('image');
-            $image->storeAs('public/category', $image->hashName());
-
-            // update category with new image
-            $category->update([
-                'image' => $image->hashName(),
-                'name' => $request->name,
-                'description' => $request->description,
-            ]);
-        }
-
-        // update category without image
+        // update category
         $category->update([
             'name' => $request->name,
-            'description' => $request->description,
+            'description' => $request->filled('description') ? $request->description : null,
         ]);
 
         // redirect
@@ -137,9 +112,6 @@ class CategoryController extends Controller
     {
         // find by ID
         $category = Category::findOrFail($id);
-
-        // remove image
-        Storage::disk('local')->delete('public/category/'.basename($category->image));
 
         // delete
         $category->delete();

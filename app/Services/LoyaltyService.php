@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Customer;
 use App\Models\CustomerVoucher;
 use App\Models\LoyaltyPointHistory;
-use App\Models\Product;
 use App\Models\Setting;
 use App\Models\Transaction;
 use Carbon\CarbonInterface;
@@ -202,37 +201,9 @@ class LoyaltyService
         $manualDiscountApplied = min($manualDiscountRequested, $afterLoyalty);
         $baseGrandTotal = max(0, $afterLoyalty - $manualDiscountApplied + $shippingCost);
 
-        // Calculate tax
-        $taxService = app(TaxService::class);
-        $items = data_get($pricingPreview, 'items', []);
-        $productIds = collect($items)->pluck('product_id')->filter()->unique()->values();
-        $productTaxes = Product::whereIn('id', $productIds)->pluck('tax_rate', 'id');
-        $productTaxTypes = Product::whereIn('id', $productIds)->pluck('tax_type', 'id');
-
-        $effectiveRate = 0;
-        $taxTotal = 0;
-        $taxableItems = [];
-
-        foreach ($items as $item) {
-            $pid = $item['product_id'] ?? null;
-            $lineTotal = (int) ($item['line_total'] ?? 0);
-            if ($pid && $lineTotal > 0) {
-                $rate = (float) ($productTaxes[$pid] ?? 11.00);
-                $type = $productTaxTypes[$pid] ?? 'exclusive';
-                $taxResult = $taxService->calculateLineItem($lineTotal, $type, $rate);
-                $taxTotal += $taxResult['tax_amount'];
-                if ($rate > 0) {
-                    $effectiveRate = $rate;
-                }
-                $taxableItems[] = ['product_id' => $pid, 'line_total' => $lineTotal, 'tax_amount' => $taxResult['tax_amount']];
-            }
-        }
-
-        // Also tax shipping if needed (simple: apply effective tax rate)
-        if ($shippingCost > 0 && $effectiveRate > 0) {
-            $shippingTax = (int) round($shippingCost * $effectiveRate / 100);
-            $taxTotal += $shippingTax;
-        }
+        // Calculate tax — single global rate from app settings (0 = PPN disabled)
+        $effectiveRate = (float) app(TaxService::class)->getDefaultRate();
+        $taxTotal = $effectiveRate > 0 ? (int) round($baseGrandTotal * $effectiveRate / 100) : 0;
 
         $grandTotal = $baseGrandTotal + $taxTotal;
         $pointsEarnedPreview = $this->calculateEarnPoints(

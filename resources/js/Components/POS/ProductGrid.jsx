@@ -1,11 +1,5 @@
 import React from "react";
-import {
-    IconShoppingBag,
-    IconPhoto,
-    IconMinus,
-    IconPlus,
-} from "@tabler/icons-react";
-import { getProductImageUrl } from "@/Utils/imageUrl";
+import { IconShoppingBag } from "@tabler/icons-react";
 
 const formatPrice = (value = 0) =>
     Number(value || 0).toLocaleString("id-ID", {
@@ -39,53 +33,29 @@ function ProductCard({ product, onAddToCart, isAdding }) {
                 }
             `}
         >
-            {/* Product Image */}
-            <div className="relative aspect-square bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                {product.image ? (
-                    <img
-                        src={getProductImageUrl(product.image)}
-                        alt={product.title}
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        loading="lazy"
-                    />
-                ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                        <IconPhoto
-                            size={32}
-                            className="text-slate-300 dark:text-slate-600"
-                        />
-                    </div>
-                )}
-
-                {/* Stock Badge */}
-                {lowStock && (
-                    <span className="absolute top-2 right-2 px-2 py-0.5 text-xs font-medium bg-warning-100 text-warning-700 dark:bg-warning-900/50 dark:text-warning-400 rounded-full">
-                        Sisa {product.stock}
-                    </span>
-                )}
-
-                {showBadge && (
-                    <span className="absolute left-2 top-2 max-w-[70%] truncate rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-semibold text-white shadow-lg">
-                        {promoBadge.label}
-                    </span>
-                )}
-
-                {/* Out of Stock Overlay */}
-                {!hasStock && (
-                    <div className="absolute inset-0 bg-slate-900/60 flex items-center justify-center">
-                        <span className="px-3 py-1 bg-danger-500 text-white text-xs font-semibold rounded-full">
-                            Habis
+            {/* Header - Promo Badge & Stock */}
+            <div className="flex items-start justify-between gap-2 p-3 pb-0">
+                <div className="min-w-0 flex-1">
+                    {showBadge && (
+                        <span className="inline-block max-w-full truncate rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-semibold text-white shadow-lg">
+                            {promoBadge.label}
                         </span>
-                    </div>
-                )}
-
-                {/* Hover Add Indicator (centered on image) */}
-                {hasStock && (
-                    <div className="absolute inset-0 bg-primary-500/10 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none flex items-center justify-center">
-                        <div className="bg-primary-500 text-white px-4 py-2 rounded-full text-sm font-semibold shadow-lg">
-                            + Tambah
-                        </div>
-                    </div>
+                    )}
+                </div>
+                {hasStock ? (
+                    lowStock ? (
+                        <span className="flex-shrink-0 px-2 py-0.5 text-xs font-medium bg-warning-100 text-warning-700 dark:bg-warning-900/50 dark:text-warning-400 rounded-full">
+                            Sisa {product.stock}
+                        </span>
+                    ) : (
+                        <span className="flex-shrink-0 px-2 py-0.5 text-xs font-medium bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 rounded-full">
+                            Stok: {product.stock}
+                        </span>
+                    )
+                ) : (
+                    <span className="flex-shrink-0 px-2 py-0.5 text-xs font-semibold bg-danger-500 text-white rounded-full">
+                        Habis
+                    </span>
                 )}
             </div>
 
@@ -111,6 +81,14 @@ function ProductCard({ product, onAddToCart, isAdding }) {
                 </div>
             </div>
 
+            {/* Hover Add Indicator */}
+            {hasStock && (
+                <div className="absolute inset-0 bg-primary-500/10 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none flex items-center justify-center">
+                    <div className="bg-primary-500 text-white px-4 py-2 rounded-full text-sm font-semibold shadow-lg">
+                        + Tambah
+                    </div>
+                </div>
+            )}
         </button>
     );
 }

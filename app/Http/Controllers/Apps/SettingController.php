@@ -66,7 +66,7 @@ class SettingController extends Controller
             'store_city' => Setting::get('store_city', ''),
             'store_npwp' => Setting::get('store_npwp', ''),
             'store_nib' => Setting::get('store_nib', ''),
-            'tax_default_rate' => Setting::get('tax_default_rate', '11.00'),
+            'tax_default_rate' => Setting::get('tax_default_rate', '0.00'),
         ];
 
         return Inertia::render('Dashboard/Settings/Store', [
@@ -122,7 +122,7 @@ class SettingController extends Controller
         Setting::set('store_logo', $logoPath, 'Logo toko');
         Setting::set('store_npwp', $request->store_npwp, 'NPWP Toko');
         Setting::set('store_nib', $request->store_nib, 'NIB Toko');
-        Setting::set('tax_default_rate', $request->tax_default_rate, 'Default tarif PPN (%)');
+        Setting::set('tax_default_rate', $request->tax_default_rate, 'Tarif PPN (%)');
 
         $this->auditLogService->log(
             event: 'store.setting.updated',

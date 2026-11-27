@@ -18,10 +18,10 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             UserSeeder::class,
             PaymentSettingSeeder::class,
-            SampleDataSeeder::class,
-            OperationalCoreSeeder::class,
-            FeatureCoverageSeeder::class,
-            DineInSettingsSeeder::class,
+            // SampleDataSeeder::class,
+            // OperationalCoreSeeder::class,
+            // FeatureCoverageSeeder::class,
+            // DineInSettingsSeeder::class,
         ]);
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();

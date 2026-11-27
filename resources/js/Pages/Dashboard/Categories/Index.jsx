@@ -10,7 +10,6 @@ import {
     IconLayoutGrid,
     IconList,
     IconCategory,
-    IconPhoto,
 } from "@tabler/icons-react";
 import Search from "@/Components/Dashboard/Search";
 import Table from "@/Components/Dashboard/Table";
@@ -21,24 +20,13 @@ import { useAuthorization } from "@/Utils/authorization";
 function CategoryCard({ category, canUpdate, canDelete }) {
     return (
         <div className="group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden hover:shadow-lg hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200">
-            {/* Category Image */}
-            <div className="relative aspect-[3/2] bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                {category.image ? (
-                    <img
-                        src={category.image}
-                        alt={category.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        loading="lazy"
-                    />
-                ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                        <IconCategory
-                            size={48}
-                            className="text-slate-300 dark:text-slate-600"
-                            strokeWidth={1}
-                        />
-                    </div>
-                )}
+            {/* Category Image placeholder (image removed) */}
+            <div className="relative aspect-[3/2] bg-slate-100 dark:bg-slate-800 overflow-hidden flex items-center justify-center">
+                <IconCategory
+                    size={48}
+                    className="text-slate-300 dark:text-slate-600"
+                    strokeWidth={1}
+                />
 
                 {/* Action Buttons Overlay */}
                 {(canUpdate || canDelete) && (
@@ -82,7 +70,7 @@ function CategoryCard({ category, canUpdate, canDelete }) {
 
 export default function Index({ categories }) {
     const { can } = useAuthorization();
-    const [viewMode, setViewMode] = useState("grid");
+    const [viewMode, setViewMode] = useState("list");
     const canCreateCategories = can("categories-create");
     const canEditCategories = can("categories-edit");
     const canDeleteCategories = can("categories-delete");
@@ -195,22 +183,6 @@ export default function Index({ categories }) {
                                         </Table.Td>
                                         <Table.Td>
                                             <div className="flex items-center gap-3">
-                                                <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden flex-shrink-0">
-                                                    {category.image ? (
-                                                        <img
-                                                            src={category.image}
-                                                            alt={category.name}
-                                                            className="w-full h-full object-cover"
-                                                        />
-                                                    ) : (
-                                                        <div className="w-full h-full flex items-center justify-center">
-                                                            <IconCategory
-                                                                size={20}
-                                                                className="text-slate-400"
-                                                            />
-                                                        </div>
-                                                    )}
-                                                </div>
                                                 <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
                                                     {category.name}
                                                 </p>

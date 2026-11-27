@@ -36,13 +36,11 @@ class CategoryController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('categories', 'name')],
             'description' => ['nullable', 'string'],
-            'image' => ['nullable', 'string', 'max:255'],
         ]);
 
         $category = Category::create([
             'name' => $validated['name'],
-            'description' => $validated['description'] ?? '',
-            'image' => $validated['image'] ?? '',
+            'description' => $validated['description'] ?? null,
         ]);
 
         return $this->created(new CategoryResource($category), 'Kategori berhasil dibuat');
@@ -64,7 +62,6 @@ class CategoryController extends Controller
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:255', Rule::unique('categories', 'name')->ignore($category->id)],
             'description' => ['nullable', 'string'],
-            'image' => ['nullable', 'string', 'max:255'],
         ]);
 
         $category->update($validated);

@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -20,14 +19,9 @@ class Category extends Model
      * @var array
      */
     protected $fillable = [
-        'image', 'name', 'description',
+        'name', 'description',
     ];
 
-    /**
-     * products
-     *
-     * @return void
-     */
     public function products()
     {
         return $this->hasMany(Product::class);
@@ -36,15 +30,5 @@ class Category extends Model
     public function pricingRules()
     {
         return $this->hasMany(PricingRule::class);
-    }
-
-    /**
-     * image
-     */
-    protected function image(): Attribute
-    {
-        return Attribute::make(
-            get: fn ($value) => asset('/storage/category/'.$value),
-        );
     }
 }

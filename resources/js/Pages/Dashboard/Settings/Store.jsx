@@ -27,7 +27,7 @@ export default function Store({ settings }) {
         store_city: settings.store_city || "",
         store_npwp: settings.store_npwp || "",
         store_nib: settings.store_nib || "",
-        tax_default_rate: settings.tax_default_rate || "11.00",
+        tax_default_rate: settings.tax_default_rate || "0.00",
     });
 
     const [logoPreview, setLogoPreview] = useState(settings.store_logo || null);
@@ -186,7 +186,7 @@ export default function Store({ settings }) {
                         </div>
                         <div className="mt-4">
                             <Input
-                                label="Tarif PPN Default (%)"
+                                label="Tarif PPN (%)"
                                 type="number"
                                 step="0.01"
                                 min="0"
@@ -194,10 +194,10 @@ export default function Store({ settings }) {
                                 value={data.tax_default_rate}
                                 errors={errors.tax_default_rate}
                                 onChange={(e) => setData("tax_default_rate", e.target.value)}
-                                placeholder="11.00"
+                                placeholder="0.00"
                             />
                             <p className="mt-1 text-xs text-slate-400">
-                                Tarif default untuk produk baru. Dapat diubah per produk.
+                                Tarif PPN tunggal untuk semua transaksi (ditambahkan di luar total). Isi 0 untuk menonaktifkan PPN.
                             </p>
                         </div>
                     </div>

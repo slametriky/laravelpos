@@ -21,6 +21,7 @@ use App\Services\CashierShiftService;
 use App\Services\LoyaltyService;
 use App\Services\Payments\PaymentGatewayManager;
 use App\Services\PricingService;
+use App\Services\StockMutationService;
 use App\Services\UnitConversionService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -36,7 +37,8 @@ class TransactionController extends Controller
         private readonly CashierShiftService $cashierShiftService,
         private readonly AuditLogService $auditLogService,
         private readonly PricingService $pricingService,
-        private readonly LoyaltyService $loyaltyService
+        private readonly LoyaltyService $loyaltyService,
+        private readonly StockMutationService $stockMutationService
     ) {}
 
     /**
@@ -112,7 +114,7 @@ class TransactionController extends Controller
         });
 
         // get all categories
-        $categories = Category::select('id', 'name', 'image')
+        $categories = Category::select('id', 'name')
             ->orderBy('name')
             ->get();
 
@@ -227,39 +229,68 @@ class TransactionController extends Controller
      */
     public function addToCart(Request $request)
     {
+        $requestQty = max(1, (int) $request->input('qty', 1));
+
         $activeShift = $this->cashierShiftService->getActiveShiftForUser(auth()->user()->id);
         $warehouseId = $activeShift?->warehouse_id;
 
         $product = Product::whereId($request->product_id)->first();
 
         if (! $product) {
-            return redirect()->back()->with('error', 'Product not found.');
+            return redirect()->back()->withErrors([
+                'message' => 'Produk tidak ditemukan.',
+            ]);
         }
 
-        // Composite: check component stock
+        // Baris keranjang aktif utk produk ini (dibutuhkan utk cek stok kumulatif)
+        $cart = Cart::with('product')
+            ->where('product_id', $product->id)
+            ->where('cashier_id', auth()->user()->id)
+            ->active()
+            ->first();
+
+        $existingQty = (float) ($cart?->qty ?? 0);
+
+        // Composite: cek stok komponen (kumulatif dgn yg sudah di keranjang)
         if ($product->is_composite) {
             $product->load('components');
             foreach ($product->components as $component) {
-                $needed = (float) $component->pivot->qty * $request->qty;
+                $needed = (float) $component->pivot->qty * ($existingQty + $requestQty);
                 $whProduct = $component->warehouses()->where('warehouse_id', $warehouseId)->first();
-                $avail = $whProduct?->pivot->stock ?? 0;
+                $avail = (float) ($whProduct?->pivot->stock ?? 0);
+
                 if ($avail < $needed) {
-                    return redirect()->back()->with('error', "Stok {$component->title} tidak mencukupi.");
+                    $perKit = max(1, (float) $component->pivot->qty);
+                    $remainingKits = (int) floor(($avail / $perKit) - $existingQty);
+
+                    return redirect()->back()->withErrors([
+                        'message' => "Stok komponen {$component->title} tidak mencukupi. Maksimal bisa buat ".max(0, $remainingKits).' set.',
+                    ]);
                 }
             }
             // Composite price = sum component prices
             $sellPrice = (int) $product->components->sum(fn ($c) => $c->sell_price * (float) $c->pivot->qty);
+            $unitId = null;
+            $conversionFactor = 1;
         } else {
             $unitId = (int) ($request->unit_id ?: $product->baseUnit()?->id ?: 1);
             $unitConversion = app(UnitConversionService::class);
-            $baseQty = $unitConversion->toBaseUnit($product, $unitId, $request->qty);
+
+            $newBaseQty = $unitConversion->toBaseUnit($product, $unitId, $requestQty);
+            $existingBaseQty = $existingQty > 0
+                ? $unitConversion->toBaseUnit($product, (int) ($cart->unit_id ?: $unitId), $existingQty)
+                : 0.0;
 
             $availableStock = $warehouseId
                 ? (int) ($product->warehouses()->where('warehouse_id', $warehouseId)->first()?->pivot->stock ?? 0)
                 : (int) $product->stock;
 
-            if ($availableStock < $baseQty) {
-                return redirect()->back()->with('error', 'Stok tidak mencukupi.');
+            if ($availableStock < ($existingBaseQty + $newBaseQty)) {
+                $remaining = (int) floor(max(0, $availableStock - $existingBaseQty));
+
+                return redirect()->back()->withErrors([
+                    'message' => 'Stok tidak mencukupi. Tersedia: '.$remaining,
+                ]);
             }
 
             $sellPrice = $unitConversion->getSellPrice($product, $unitId);
@@ -270,29 +301,23 @@ class TransactionController extends Controller
             $conversionFactor = 1;
         }
 
-        $cart = Cart::with('product')
-            ->where('product_id', $request->product_id)
-            ->where('cashier_id', auth()->user()->id)
-            ->active()
-            ->first();
-
         if ($cart) {
-            $cart->increment('qty', $request->qty);
+            $cart->increment('qty', $requestQty);
             $cart->price = $sellPrice * $cart->qty;
             $cart->save();
         } else {
             Cart::create([
                 'cashier_id' => auth()->user()->id,
                 'warehouse_id' => $warehouseId,
-                'product_id' => $request->product_id,
+                'product_id' => $product->id,
                 'unit_id' => $unitId,
                 'conversion_factor' => $conversionFactor,
-                'qty' => $request->qty,
-                'price' => $sellPrice * $request->qty,
+                'qty' => $requestQty,
+                'price' => $sellPrice * $requestQty,
             ]);
         }
 
-        return redirect()->route('transactions.index')->with('success', 'Product Added Successfully!.');
+        return redirect()->route('transactions.index')->with('success', 'Produk berhasil ditambahkan ke keranjang.');
     }
 
     /**
@@ -337,10 +362,9 @@ class TransactionController extends Controller
             ->first();
 
         if (! $cart) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Cart item not found',
-            ], 404);
+            return redirect()->back()->withErrors([
+                'message' => 'Item keranjang tidak ditemukan.',
+            ]);
         }
 
         // Check stock availability
@@ -349,10 +373,9 @@ class TransactionController extends Controller
             : (int) $cart->product->stock;
 
         if ($availableStock < $request->qty) {
-            return response()->json([
-                'success' => false,
+            return redirect()->back()->withErrors([
                 'message' => 'Stok tidak mencukupi. Tersedia: '.$availableStock,
-            ], 422);
+            ]);
         }
 
         // Update quantity and price
@@ -679,19 +702,43 @@ class TransactionController extends Controller
                     $product->load('components');
                     foreach ($product->components as $component) {
                         $componentQty = (int) round((float) $component->pivot->qty * $cart->qty);
+                        $stockBefore = (int) $component->stock;
                         ProductWarehouse::where([
                             'product_id' => $component->id,
                             'warehouse_id' => $activeShift->warehouse_id,
                         ])->decrement('stock', $componentQty);
                         $component->decrement('stock', $componentQty);
+
+                        $this->stockMutationService->recordSalesOut(
+                            product: $component,
+                            transaction: $transaction,
+                            qty: $componentQty,
+                            stockBefore: $stockBefore,
+                            stockAfter: (int) $component->stock,
+                            warehouseId: $activeShift->warehouse_id,
+                            notes: 'Penjualan '.$transaction->invoice,
+                            userId: auth()->id(),
+                        );
                     }
                 } else {
                     $baseQty = (int) round($cart->qty * (float) ($cart->conversion_factor ?? 1));
+                    $stockBefore = (int) $product->stock;
                     ProductWarehouse::where([
                         'product_id' => $product->id,
                         'warehouse_id' => $activeShift->warehouse_id,
                     ])->decrement('stock', $baseQty);
                     $product->decrement('stock', $baseQty);
+
+                    $this->stockMutationService->recordSalesOut(
+                        product: $product,
+                        transaction: $transaction,
+                        qty: $baseQty,
+                        stockBefore: $stockBefore,
+                        stockAfter: (int) $product->stock,
+                        warehouseId: $activeShift->warehouse_id,
+                        notes: 'Penjualan '.$transaction->invoice,
+                        userId: auth()->id(),
+                    );
                 }
             }
 

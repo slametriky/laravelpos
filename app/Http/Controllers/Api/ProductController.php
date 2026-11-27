@@ -47,7 +47,7 @@ class ProductController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'barcode' => ['required', 'string', 'max:255', Rule::unique('products', 'barcode')],
+            'barcode' => ['nullable', 'string', 'max:255', Rule::unique('products', 'barcode')],
             'sku' => ['nullable', 'string', 'max:255', Rule::unique('products', 'sku')],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'buy_price' => ['required', 'numeric', 'min:0'],
@@ -63,8 +63,10 @@ class ProductController extends Controller
 
         $product = Product::create([
             ...$validated,
-            'image' => $validated['image'] ?? '',
-            'description' => $validated['description'] ?? '',
+            'barcode' => $validated['barcode'] ?: null,
+            'sku' => $validated['sku'] ?: null,
+            'image' => $validated['image'] ?? null,
+            'description' => $validated['description'] ?? null,
             'stock' => $validated['stock'] ?? 0,
             'min_stock' => $validated['min_stock'] ?? 0,
             'max_stock' => $validated['max_stock'] ?? 0,

@@ -9,8 +9,6 @@ import {
     IconTrash,
     IconLayoutGrid,
     IconList,
-    IconPhoto,
-    IconPackage,
     IconSearch,
     IconBarcode,
     IconPrinter,
@@ -20,7 +18,6 @@ import {
 import Search from "@/Components/Dashboard/Search";
 import Table from "@/Components/Dashboard/Table";
 import Pagination from "@/Components/Dashboard/Pagination";
-import { getProductImageUrl } from "@/Utils/imageUrl";
 import BarcodePrintModal from "@/Components/Barcode/BarcodePrintModal";
 import { useAuthorization } from "@/Utils/authorization";
 import { router } from "@inertiajs/react";
@@ -35,56 +32,56 @@ const formatCurrency = (value = 0) =>
 // Product Card for Grid View
 function ProductCard({
     product,
-    index,
-    currentPage,
-    perPage,
     isSelected,
     onToggle,
     canUpdate,
     canDelete,
 }) {
-    const rowNumber = index + 1 + (currentPage - 1) * perPage;
     const lowStock = product.stock > 0 && product.stock <= 5;
     const outOfStock = product.stock === 0;
 
     return (
         <div
-            className={`group bg-white dark:bg-slate-900 rounded-2xl border overflow-hidden hover:shadow-lg transition-all duration-200 ${
+            className={`group relative flex flex-col bg-white dark:bg-slate-900 rounded-2xl border overflow-hidden hover:shadow-lg transition-all duration-200 ${
                 isSelected
                     ? "border-primary-500 ring-2 ring-primary-500/20"
                     : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
             }`}
         >
-            {/* Product Image */}
-            <div className="relative aspect-square bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                {/* Checkbox */}
-                <div className="absolute top-2 left-2 z-10">
+            {/* Hover Action Overlay */}
+            {(canUpdate || canDelete) && (
+                <div className="absolute inset-0 z-10 flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 bg-slate-900/0 group-hover:bg-slate-900/40 transition-all pointer-events-none group-hover:pointer-events-auto">
+                    {canUpdate && (
+                        <Link
+                            href={route("products.edit", product.id)}
+                            className="p-2.5 rounded-xl bg-white text-warning-600 hover:bg-warning-50 shadow-lg transition-colors"
+                        >
+                            <IconPencilCog size={18} />
+                        </Link>
+                    )}
+                    {canDelete && (
+                        <Button
+                            type={"delete"}
+                            icon={<IconTrash size={18} />}
+                            className={
+                                "p-2.5 rounded-xl bg-white text-danger-600 hover:bg-danger-50 shadow-lg"
+                            }
+                            url={route("products.destroy", product.id)}
+                        />
+                    )}
+                </div>
+            )}
+
+            {/* Product Info */}
+            <div className="p-3 sm:p-4 flex-1 flex flex-col">
+                {/* Header - Checkbox & Stock Badge */}
+                <div className="flex items-center justify-between gap-2 mb-2">
                     <input
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => onToggle(product)}
-                        className="w-5 h-5 rounded border-2 border-white bg-white/80 text-primary-500 focus:ring-primary-500 cursor-pointer shadow-sm"
+                        className="w-4 h-4 rounded border-slate-300 text-primary-500 focus:ring-primary-500 cursor-pointer shadow-sm"
                     />
-                </div>
-                {product.image ? (
-                    <img
-                        src={getProductImageUrl(product.image)}
-                        alt={product.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        loading="lazy"
-                    />
-                ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                        <IconPhoto
-                            size={48}
-                            className="text-slate-300 dark:text-slate-600"
-                            strokeWidth={1}
-                        />
-                    </div>
-                )}
-
-                {/* Stock Badge */}
-                <div className="absolute top-2 right-2">
                     {outOfStock ? (
                         <span className="px-2 py-1 text-xs font-semibold bg-danger-500 text-white rounded-full">
                             Habis
@@ -94,39 +91,12 @@ function ProductCard({
                             Stok: {product.stock}
                         </span>
                     ) : (
-                        <span className="px-2 py-1 text-xs font-medium bg-slate-900/60 text-white rounded-full">
+                        <span className="px-2 py-1 text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-full">
                             Stok: {product.stock}
                         </span>
                     )}
                 </div>
 
-                {/* Action Buttons Overlay */}
-                {(canUpdate || canDelete) && (
-                    <div className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/40 transition-all flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100">
-                        {canUpdate && (
-                            <Link
-                                href={route("products.edit", product.id)}
-                                className="p-2.5 rounded-xl bg-white text-warning-600 hover:bg-warning-50 shadow-lg transition-colors"
-                            >
-                                <IconPencilCog size={18} />
-                            </Link>
-                        )}
-                        {canDelete && (
-                            <Button
-                                type={"delete"}
-                                icon={<IconTrash size={18} />}
-                                className={
-                                    "p-2.5 rounded-xl bg-white text-danger-600 hover:bg-danger-50 shadow-lg"
-                                }
-                                url={route("products.destroy", product.id)}
-                            />
-                        )}
-                    </div>
-                )}
-            </div>
-
-            {/* Product Info */}
-            <div className="p-3 sm:p-4">
                 <div className="flex items-start justify-between gap-2 mb-2">
                     <span className="px-2 py-0.5 text-xs font-medium bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-400 rounded-md truncate">
                         {product.category?.name || "Kategori"}
@@ -151,7 +121,7 @@ function ProductCard({
                 )}
 
                 {/* Price Section - Mobile Friendly */}
-                <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="mt-auto pt-2 border-t border-slate-100 dark:border-slate-800">
                     {/* Sell Price - Prominent */}
                     <p className="text-base sm:text-lg font-bold text-primary-600 dark:text-primary-400">
                         {formatCurrency(product.sell_price)}
@@ -179,7 +149,7 @@ function ProductCard({
 
 export default function Index({ products }) {
     const { can } = useAuthorization();
-    const [viewMode, setViewMode] = useState("grid"); // 'grid' | 'list'
+    const [viewMode, setViewMode] = useState("list"); // 'grid' | 'list'
     const [showBarcodeModal, setShowBarcodeModal] = useState(false);
     const [singleProductBarcode, setSingleProductBarcode] = useState(null);
     const [selectedProducts, setSelectedProducts] = useState([]);
@@ -366,13 +336,10 @@ export default function Index({ products }) {
                 viewMode === "grid" ? (
                     /* Grid View */
                     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                        {products.data.map((product, i) => (
+                        {products.data.map((product) => (
                             <ProductCard
                                 key={product.id}
                                 product={product}
-                                index={i}
-                                currentPage={products.current_page}
-                                perPage={products.per_page}
                                 isSelected={isProductSelected(product.id)}
                                 onToggle={toggleProductSelection}
                                 canUpdate={canEditProducts}
@@ -407,35 +374,17 @@ export default function Index({ products }) {
                                                     products.per_page}
                                         </Table.Td>
                                         <Table.Td>
-                                            <div className="flex items-center gap-3">
-                                                <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 overflow-hidden flex-shrink-0">
-                                                    {product.image ? (
-                                                        <img
-                                                            src={getProductImageUrl(product.image)}
-                                                            alt={product.title}
-                                                            className="w-full h-full object-cover"
-                                                        />
-                                                    ) : (
-                                                        <div className="w-full h-full flex items-center justify-center">
-                                                            <IconPackage
-                                                                size={16}
-                                                                className="text-slate-400"
-                                                            />
-                                                        </div>
+                                            <div>
+                                                <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                                                    {product.title}
+                                                </p>
+                                                <div className="text-xs text-slate-500 dark:text-slate-400 space-y-0.5">
+                                                    {product.barcode && (
+                                                        <p>
+                                                            Barcode: {product.barcode}
+                                                        </p>
                                                     )}
-                                                </div>
-                                                <div>
-                                                    <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
-                                                        {product.title}
-                                                    </p>
-                                                    <div className="text-xs text-slate-500 dark:text-slate-400 space-y-0.5">
-                                                        {product.barcode && (
-                                                            <p>
-                                                                Barcode: {product.barcode}
-                                                            </p>
-                                                        )}
-                                                        {product.sku && <p>SKU: {product.sku}</p>}
-                                                    </div>
+                                                    {product.sku && <p>SKU: {product.sku}</p>}
                                                 </div>
                                             </div>
                                         </Table.Td>

@@ -58,8 +58,10 @@ class GoodsReceivingService
                 $poItem->increment('qty_received', $qtyReceived);
 
                 $product = $poItem->product;
-                // Decrement legacy stock
-                $product->decrement('stock', $qtyReceived);
+                $stockBefore = (int) $product->stock;
+
+                // Increment legacy stock (barang masuk)
+                $product->increment('stock', $qtyReceived);
                 // Increment warehouse pivot stock
                 if ($order->warehouse_id) {
                     ProductWarehouse::where([
@@ -84,7 +86,7 @@ class GoodsReceivingService
                     product: $product,
                     goodsReceiving: $receiving,
                     qty: $qtyReceived,
-                    stockBefore: (int) $product->stock + $qtyReceived,
+                    stockBefore: $stockBefore,
                     stockAfter: (int) $product->stock,
                     notes: 'Penerimaan dari PO '.$order->document_number,
                     userId: $userId,
@@ -130,10 +132,10 @@ class GoodsReceivingService
 
     private function createOrUpdatePayable(PurchaseOrder $order, GoodsReceiving $receiving, int $userId): void
     {
-        $total = $receiving->items()->sum(\DB::raw('qty_received * (SELECT unit_price FROM purchase_order_items WHERE id = goods_receiving_items.purchase_order_item_id)'));
+        $total = $receiving->items()->sum(DB::raw('qty_received * (SELECT unit_price FROM purchase_order_items WHERE id = goods_receiving_items.purchase_order_item_id)'));
 
         if ($total <= 0) {
-            $total = $order->items()->sum(\DB::raw('qty_ordered * unit_price'));
+            $total = $order->items()->sum(DB::raw('qty_ordered * unit_price'));
         }
 
         $payable = Payable::updateOrCreate(

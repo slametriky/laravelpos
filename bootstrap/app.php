@@ -73,6 +73,16 @@ return Application::configure(basePath: dirname(__DIR__))
                 default => Response::HTTP_INTERNAL_SERVER_ERROR,
             };
 
+            // Saat development (APP_DEBUG=true), biarkan Laravel menampilkan halaman
+            // error asli (lengkap dengan detail exception/query) untuk error 5xx.
+            // Halaman Inertia 'Error' yang ramah tetap dipakai di production.
+            if (config('app.debug') && in_array($status, [
+                Response::HTTP_INTERNAL_SERVER_ERROR,
+                Response::HTTP_SERVICE_UNAVAILABLE,
+            ], true)) {
+                return null;
+            }
+
             if ($request->expectsJson()) {
                 $message = $exception instanceof UnauthorizedException
                     ? __('Anda tidak memiliki izin untuk mengakses halaman tersebut.')

@@ -34,6 +34,19 @@ const formatCurrency = (value = 0) =>
         minimumFractionDigits: 0,
     }).format(value);
 
+const formatDateTime = (value) => {
+    if (!value) return "-";
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return value;
+    return new Intl.DateTimeFormat("id-ID", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+    }).format(d);
+};
+
 const History = ({ transactions, filters, warehouses = [] }) => {
     const { can } = useAuthorization();
     const canCreateSalesReturn = can("sales-returns-create");
@@ -282,7 +295,9 @@ const History = ({ transactions, filters, warehouses = [] }) => {
                                                 </span>
                                             </td>
                                             <td className="px-4 py-4 text-sm text-slate-600 dark:text-slate-400">
-                                                {transaction.created_at}
+                                                {formatDateTime(
+                                                    transaction.created_at
+                                                )}
                                             </td>
                                             <td className="px-4 py-4 text-sm text-slate-600 dark:text-slate-400">
                                                 {transaction.cashier?.name ??
@@ -360,7 +375,7 @@ const History = ({ transactions, filters, warehouses = [] }) => {
                                                         </span>
                                                         )
                                                     ) : null}
-                                                    <a
+                                                    {/* <a
                                                         href={`https://wa.me/?text=${encodeURIComponent(
                                                             `Invoice ${transaction.invoice}: ${route(
                                                                 "transactions.public",
@@ -392,7 +407,7 @@ const History = ({ transactions, filters, warehouses = [] }) => {
                                                                 size={18}
                                                             />
                                                         </Link>
-                                                    )}
+                                                    )} */}
                                                     <Link
                                                         href={route(
                                                             "transactions.print",
@@ -427,7 +442,9 @@ const History = ({ transactions, filters, warehouses = [] }) => {
                                                 {transaction.invoice}
                                             </p>
                                             <p className="text-xs text-slate-500 dark:text-slate-400">
-                                                {transaction.created_at}
+                                                {formatDateTime(
+                                                    transaction.created_at
+                                                )}
                                             </p>
                                         </div>
                                         <div className="text-right space-y-2">

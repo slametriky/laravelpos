@@ -66,28 +66,34 @@ class ProductController extends Controller
          * validate
          */
         $request->validate([
-            'barcode' => 'required|unique:products,barcode',
-            'sku' => 'required|unique:products,sku',
+            'barcode' => 'nullable|unique:products,barcode',
+            'sku' => 'nullable|unique:products,sku',
             'title' => 'required',
-            'description' => 'required',
+            'description' => 'nullable|string',
             'category_id' => 'required',
             'buy_price' => 'required',
             'sell_price' => 'required',
             'stock' => 'required|integer|min:0',
             'min_stock' => 'nullable|integer|min:0',
             'max_stock' => 'nullable|integer|min:0',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
-        // upload image
-        $image = $request->file('image');
-        $image->storeAs('public/products', $image->hashName());
+
+        // upload image (optional)
+        $imagePath = null;
+        if ($request->hasFile('image')) {
+            $image = $request->file('image');
+            $image->storeAs('public/products', $image->hashName());
+            $imagePath = $image->hashName();
+        }
 
         // create product
         $product = Product::create([
-            'image' => $image->hashName(),
-            'barcode' => $request->barcode,
-            'sku' => $request->sku,
+            'image' => $imagePath,
+            'barcode' => $request->filled('barcode') ? $request->barcode : null,
+            'sku' => $request->filled('sku') ? $request->sku : null,
             'title' => $request->title,
-            'description' => $request->description,
+            'description' => $request->filled('description') ? $request->description : null,
             'category_id' => $request->category_id,
             'buy_price' => $request->buy_price,
             'sell_price' => $request->sell_price,
@@ -140,22 +146,29 @@ class ProductController extends Controller
          * validate
          */
         $request->validate([
-            'barcode' => 'required|unique:products,barcode,'.$product->id,
-            'sku' => 'required|unique:products,sku,'.$product->id,
+            'barcode' => 'nullable|unique:products,barcode,'.$product->id,
+            'sku' => 'nullable|unique:products,sku,'.$product->id,
             'title' => 'required',
-            'description' => 'required',
+            'description' => 'nullable|string',
             'category_id' => 'required',
             'buy_price' => 'required',
             'sell_price' => 'required',
             'min_stock' => 'nullable|integer|min:0',
             'max_stock' => 'nullable|integer|min:0',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
+
+        $description = $request->filled('description') ? $request->description : null;
+        $barcode = $request->filled('barcode') ? $request->barcode : null;
+        $sku = $request->filled('sku') ? $request->sku : null;
 
         // check image update
         if ($request->file('image')) {
 
             // remove old image
-            Storage::disk('local')->delete('public/products/'.basename($product->image));
+            if ($product->image) {
+                Storage::disk('local')->delete('public/products/'.basename($product->image));
+            }
 
             // upload new image
             $image = $request->file('image');
@@ -164,10 +177,10 @@ class ProductController extends Controller
             // update product with new image
             $product->update([
                 'image' => $image->hashName(),
-                'barcode' => $request->barcode,
-                'sku' => $request->sku,
+                'barcode' => $barcode,
+                'sku' => $sku,
                 'title' => $request->title,
-                'description' => $request->description,
+                'description' => $description,
                 'category_id' => $request->category_id,
                 'buy_price' => $request->buy_price,
                 'sell_price' => $request->sell_price,
@@ -180,10 +193,10 @@ class ProductController extends Controller
 
         // update product without image
         $product->update([
-            'barcode' => $request->barcode,
-            'sku' => $request->sku,
+            'barcode' => $barcode,
+            'sku' => $sku,
             'title' => $request->title,
-            'description' => $request->description,
+            'description' => $description,
             'category_id' => $request->category_id,
             'buy_price' => $request->buy_price,
             'sell_price' => $request->sell_price,
@@ -208,7 +221,9 @@ class ProductController extends Controller
         $before = $this->productAuditPayload($product);
 
         // remove image
-        Storage::disk('local')->delete('public/products/'.basename($product->image));
+        if ($product->image) {
+            Storage::disk('local')->delete('public/products/'.basename($product->image));
+        }
 
         // delete
         $product->delete();

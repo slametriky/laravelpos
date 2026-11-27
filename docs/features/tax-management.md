@@ -6,6 +6,8 @@ Kembali ke indeks dokumentasi: `docs/README.md`
 
 Dukungan PPN (Pajak Pertambahan Nilai) pada transaksi, dengan mode exclusive/inclusive per produk, NPWP/NIB toko, dan tarif default yang bisa dikonfigurasi.
 
+> **Catatan (perubahan sementara):** Perhitungan PPN di checkout sekarang memakai **satu tarif global** dari `tax_default_rate` di Settings → Profil Toko (mode *exclusive*, ditambahkan ke grand total). Nilai `0` = PPN nonaktif. Kolom `products.tax_type` / `products.tax_rate` tidak lagi dipakai di alur checkout POS saat ini, dan tanpa setting tersimpan tarif global dianggap `0.00`.
+
 ## Definisi
 
 | Istilah | Arti |

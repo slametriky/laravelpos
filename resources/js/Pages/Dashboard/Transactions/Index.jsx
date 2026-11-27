@@ -18,7 +18,6 @@ import HeldTransactions, {
     HoldButton,
 } from "@/Components/POS/HeldTransactions";
 import useBarcodeScanner from "@/Hooks/useBarcodeScanner";
-import { getProductImageUrl } from "@/Utils/imageUrl";
 import { useAuthorization } from "@/Utils/authorization";
 import { queueTransaction } from "@/Utils/offlineDb";
 import {
@@ -41,6 +40,66 @@ const formatPrice = (value = 0) =>
         currency: "IDR",
         minimumFractionDigits: 0,
     });
+
+// Editable quantity input (typing supported), commits on blur / Enter.
+// Prop changes from server are reflected unless the field is being edited.
+function CartQtyInput({ item, disabled = false, onCommit }) {
+    const [value, setValue] = useState(String(item.qty));
+    const [editing, setEditing] = useState(false);
+
+    // Sync when server value changes (cart reload) while not editing.
+    useEffect(() => {
+        if (!editing) setValue(String(item.qty));
+    }, [item.qty, editing]);
+
+    const commit = () => {
+        const parsed = Math.trunc(Number(value));
+        if (!Number.isFinite(parsed) || parsed < 1) {
+            // Invalid -> revert to current server qty
+            setValue(String(item.qty));
+            return;
+        }
+        const normalized = String(parsed);
+        setValue(normalized);
+        if (parsed !== Number(item.qty)) {
+            onCommit(parsed);
+        }
+    };
+
+    return (
+        <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            step={1}
+            value={value}
+            disabled={disabled}
+            onFocus={(e) => {
+                setEditing(true);
+                e.target.select();
+            }}
+            onChange={(e) => {
+                setEditing(true);
+                setValue(e.target.value);
+            }}
+            onBlur={() => {
+                setEditing(false);
+                commit();
+            }}
+            onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                    e.preventDefault();
+                    e.currentTarget.blur();
+                } else if (e.key === "Escape") {
+                    setValue(String(item.qty));
+                    setEditing(false);
+                    e.currentTarget.blur();
+                }
+            }}
+            className="w-11 h-6 rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-center text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 disabled:opacity-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+        />
+    );
+}
 
 export default function Index({
     carts = [],
@@ -331,8 +390,8 @@ export default function Index({
                     toast.success(`${product.title} ditambahkan`);
                     setAddingProductId(null);
                 },
-                onError: () => {
-                    toast.error("Gagal menambahkan produk");
+                onError: (errors) => {
+                    toast.error(errors?.message || "Gagal menambahkan produk");
                     setAddingProductId(null);
                 },
             }
@@ -799,24 +858,6 @@ export default function Index({
                                             key={item.id}
                                             className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 group"
                                         >
-                                            <div className="w-10 h-10 rounded-lg bg-slate-200 dark:bg-slate-700 overflow-hidden flex-shrink-0">
-                                                {item.product?.image ? (
-                                                    <img
-                                                        src={getProductImageUrl(
-                                                            item.product.image
-                                                        )}
-                                                        alt={item.product.title}
-                                                        className="w-full h-full object-cover"
-                                                    />
-                                                ) : (
-                                                    <div className="w-full h-full flex items-center justify-center">
-                                                        <IconShoppingCart
-                                                            size={14}
-                                                            className="text-slate-400"
-                                                        />
-                                                    </div>
-                                                )}
-                                            </div>
                                             <div className="flex-1 min-w-0">
                                                 <p className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate">
                                                     {item.product?.title ||
@@ -862,9 +903,19 @@ export default function Index({
                                                 >
                                                     -
                                                 </button>
-                                                <span className="w-6 text-center text-xs font-medium">
-                                                    {item.qty}
-                                                </span>
+                                                <CartQtyInput
+                                                    item={item}
+                                                    disabled={
+                                                        updatingCartId ===
+                                                        item.id
+                                                    }
+                                                    onCommit={(qty) =>
+                                                        handleUpdateQty(
+                                                            item.id,
+                                                            qty
+                                                        )
+                                                    }
+                                                />
                                                 <button
                                                     onClick={() =>
                                                         handleUpdateQty(
